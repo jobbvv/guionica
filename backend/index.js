@@ -6,11 +6,12 @@ const { Pool } = require('pg');
 const swaggerUi = require('swagger-ui-express');
 const swaggerJsdoc = require('swagger-jsdoc');
 
+const authRoutes = require('./routes/auth');
+const errorHandler = require('./middleware/errorHandler');
 const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Conexión a PostgreSQL
 const pool = new Pool({
   user: process.env.DB_USER,
   host: process.env.DB_HOST,
@@ -19,7 +20,6 @@ const pool = new Pool({
   port: process.env.DB_PORT,
 });
 
-// Configuración de Swagger (Documentación interactiva de la API REST)
 const swaggerOptions = {
   definition: {
     openapi: '3.0.0',
@@ -35,11 +35,14 @@ const swaggerOptions = {
       },
     ],
   },
-  apis: [path.join(__dirname, 'index.js')],
+ apis: ['./index.js', './routes/auth.js'],
 };
 
 const swaggerDocs = swaggerJsdoc(swaggerOptions);
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocs));
+
+// Rutas de autenticación e invitaciones
+app.use('/api/auth', authRoutes);
 
 /**
  * @swagger
@@ -67,7 +70,10 @@ app.get('/api/health', async (req, res) => {
     });
   }
 });
-
+const adminRoutes = require('./routes/admin');
+app.use('/api/admin', adminRoutes);
+const documentosRoutes = require('./routes/documentos');
+app.use('/api/documentos-entregas', documentosRoutes);
 /**
  * @swagger
  * /api/etapas:
@@ -115,6 +121,14 @@ app.get('/api/documentos', async (req, res) => {
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
+
+
   console.log(`Servidor Guiónica corriendo en http://localhost:${PORT}`);
   console.log(`Documentación Swagger disponible en http://localhost:${PORT}/api-docs`);
+});
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ mensaje: 'El cuerpo de la petición no es un JSON válido.' });
+  }
+  next(err);
 });

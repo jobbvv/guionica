@@ -1,0 +1,5 @@
+cd C:\Users\Orlando\Desktop\guionica
+npm create vite@latest frontend -- --template react
+cd frontend
+npm install
+npm install axios react-router-dom
