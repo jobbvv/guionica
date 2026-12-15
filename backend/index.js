@@ -126,9 +126,3 @@ app.listen(PORT, () => {
   console.log(`Servidor Guiónica corriendo en http://localhost:${PORT}`);
   console.log(`Documentación Swagger disponible en http://localhost:${PORT}/api-docs`);
 });
-app.use((err, req, res, next) => {
-  if (err && err.type === 'entity.parse.failed') {
-    return res.status(400).json({ mensaje: 'El cuerpo de la petición no es un JSON válido.' });
-  }
-  next(err);
-});

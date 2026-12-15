@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useState } from 'react';
+import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -35,9 +36,13 @@ function aulaReducer(state, action) {
 }
 
 export default function AulaPage() {
-  const { user, logout } = useAuth();
+  const auth = useAuth();
+  const currentUser = auth.usuario || auth.user;
+  const logout = auth.logout;
+
   const [state, dispatch] = useReducer(aulaReducer, initialState);
   const [driveUrl, setDriveUrl] = useState('');
+  const [etapaFiltro, setEtapaFiltro] = useState('todas');
 
   useEffect(() => {
     let active = true;
@@ -51,7 +56,7 @@ export default function AulaPage() {
         }
       } catch (err) {
         if (active) {
-          dispatch({ type: 'FETCH_ERROR', payload: err.message });
+          dispatch({ type: 'FETCH_ERROR', payload: err.response?.data?.error || err.message });
         }
       }
     }
@@ -73,59 +78,124 @@ export default function AulaPage() {
       const { data } = await api.get('/documentos');
       dispatch({
         type: 'SAVE_SUCCESS',
-        message: 'Enlace de Google Drive guardado.',
+        message: 'Enlace de Google Drive vinculado correctamente.',
         items: Array.isArray(data) ? data : data.items || [],
       });
     } catch (err) {
-      dispatch({ type: 'SAVE_ERROR', payload: err.message });
+      dispatch({ type: 'SAVE_ERROR', payload: err.response?.data?.error || err.message });
     }
   };
 
+  const esAdmin = ['admin', 'administrador'].includes((currentUser?.rol || '').toLowerCase());
+
+  const documentosFiltrados =
+    etapaFiltro === 'todas'
+      ? state.items
+      : state.items.filter((doc) => String(doc.etapa_numero) === etapaFiltro);
+
   return (
-    <main style={{ maxWidth: 820, margin: '32px auto', padding: 24, fontFamily: 'system-ui, sans-serif' }}>
-      <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
-        <div>
-          <h1 style={{ margin: 0 }}>Aula Guiónica</h1>
-          <p style={{ margin: '4px 0 0', color: '#555' }}>
-            Usuario: <strong>{user?.nombre || user?.email || 'Invitado'}</strong> ({user?.rol || 'estudiante'})
-          </p>
+    <div>
+      <header className="topbar">
+        <div className="topbar-brand">
+          <div>
+            <h1 className="topbar-title">Aula Guiónica</h1>
+            <p className="topbar-subtitle">
+              Mesa escritural de <strong>{currentUser?.nombre || currentUser?.correo || 'Invitado'}</strong>
+            </p>
+          </div>
+          <span className="role-pill">{currentUser?.rol || 'estudiante'}</span>
         </div>
-        <button onClick={logout} style={{ padding: '8px 14px', cursor: 'pointer' }}>
-          Cerrar sesión
-        </button>
+
+        <div className="topbar-actions">
+          {esAdmin && (
+            <Link to="/admin" className="btn btn-outline-light btn-sm">
+              Panel Admin
+            </Link>
+          )}
+          <button onClick={logout} className="btn btn-primary btn-sm">
+            Cerrar sesión
+          </button>
+        </div>
       </header>
 
-      <form onSubmit={handleSaveLink} style={{ display: 'flex', gap: 10, marginBottom: 20 }}>
-        <input
-          type="url"
-          value={driveUrl}
-          onChange={(e) => setDriveUrl(e.target.value)}
-          placeholder="https://docs.google.com/document/d/..."
-          style={{ flex: 1, padding: 10, border: '1px solid #ccc', borderRadius: 6 }}
-        />
-        <button type="submit" disabled={state.saving} style={{ padding: '10px 18px', cursor: 'pointer' }}>
-          {state.saving ? 'Guardando...' : 'Vincular documento'}
-        </button>
-      </form>
+      <main className="page-container">
+        <section className="card">
+          <div className="card-header">
+            <h2 className="card-title">Vincular cuaderno de escritura (Google Docs)</h2>
+          </div>
 
-      {state.loading && <p>Cargando documentos...</p>}
-      {state.error && <p style={{ color: '#b91c1c' }}>{state.error}</p>}
-      {state.success && <p style={{ color: '#15803d' }}>{state.success}</p>}
+          <form onSubmit={handleSaveLink} style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+            <input
+              className="input"
+              type="url"
+              value={driveUrl}
+              onChange={(e) => setDriveUrl(e.target.value)}
+              placeholder="https://docs.google.com/document/d/..."
+              style={{ flex: 1, minWidth: 260 }}
+            />
+            <button type="submit" className="btn btn-primary" disabled={state.saving}>
+              {state.saving ? 'Vinculando...' : 'Vincular documento'}
+            </button>
+          </form>
+        </section>
 
-      <section style={{ display: 'grid', gap: 12 }}>
-        {state.items.map((doc, idx) => (
-          <article key={doc.id || idx} style={{ padding: 16, border: '1px solid #e5e7eb', borderRadius: 8 }}>
-            <strong>{doc.titulo || `Documento #${idx + 1}`}</strong>
-            {doc.enlace_drive && (
-              <p style={{ margin: '6px 0 0' }}>
-                <a href={doc.enlace_drive} target="_blank" rel="noreferrer">
-                  Abrir en Google Drive
-                </a>
-              </p>
-            )}
-          </article>
-        ))}
-      </section>
-    </main>
+        {state.error && <div className="alert alert-error">{state.error}</div>}
+        {state.success && <div className="alert alert-success">{state.success}</div>}
+
+        <section className="card">
+          <div className="card-header">
+            <h2 className="card-title">Documentos constitutivos del guion ({documentosFiltrados.length})</h2>
+            <select
+              className="select"
+              style={{ width: 'auto', minWidth: 190 }}
+              value={etapaFiltro}
+              onChange={(e) => setEtapaFiltro(e.target.value)}
+            >
+              <option value="todas">Todas las etapas</option>
+              <option value="1">Etapa 1</option>
+              <option value="2">Etapa 2</option>
+              <option value="3">Etapa 3</option>
+              <option value="4">Etapa 4</option>
+            </select>
+          </div>
+
+          {state.loading ? (
+            <p>Cargando documentos...</p>
+          ) : (
+            <div className="docs-grid">
+              {documentosFiltrados.map((doc, idx) => (
+                <article key={doc.id || idx} className="doc-card">
+                  <div>
+                    {doc.etapa_titulo && (
+                      <span className="doc-etapa">
+                        Etapa {doc.etapa_numero}: {doc.etapa_titulo}
+                      </span>
+                    )}
+                    <h3 className="doc-title">
+                      {doc.numero ? `${doc.numero}. ` : ''}
+                      {doc.titulo || `Documento #${idx + 1}`}
+                    </h3>
+                    {doc.reto && <p className="doc-reto">{doc.reto}</p>}
+                  </div>
+
+                  {doc.enlace_drive && (
+                    <div>
+                      <a
+                        href={doc.enlace_drive}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-navy btn-sm"
+                      >
+                        Abrir en Google Drive
+                      </a>
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
+    </div>
   );
 }

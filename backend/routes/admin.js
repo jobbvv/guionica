@@ -1,5 +1,6 @@
 const express = require('express');
 const crypto = require('crypto');
+const bcrypt = require('bcrypt');
 const { Pool } = require('pg');
 const router = express.Router();
 
@@ -13,7 +14,6 @@ const pool = new Pool({
 
 const { verificarToken, permitirRoles } = require('../middleware/authMiddleware');
 
-// Asegura que req.usuario.rol esté disponible para permitirRoles
 async function adjuntarRol(req, res, next) {
   try {
     if (!req.usuario) {
@@ -33,7 +33,17 @@ async function adjuntarRol(req, res, next) {
 
 router.use(verificarToken, adjuntarRol, permitirRoles('admin', 'administrador'));
 
-// 1. Listar usuarios / estudiantes
+// 0. Listar roles disponibles
+router.get('/roles', async (req, res, next) => {
+  try {
+    const { rows } = await pool.query('SELECT id, nombre FROM roles ORDER BY id ASC');
+    res.json(rows);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 1. Listar usuarios
 router.get('/usuarios', async (req, res, next) => {
   try {
     const { rows } = await pool.query(`
@@ -48,7 +58,38 @@ router.get('/usuarios', async (req, res, next) => {
   }
 });
 
-// 2. Generar invitación de un solo uso
+// 2. Crear usuario directamente (CRUD - Create)
+router.post('/usuarios', async (req, res, next) => {
+  try {
+    const { nombre, correo, password, celular, rol_id } = req.body;
+    if (!nombre || !correo || !password) {
+      return res.status(400).json({ error: 'Nombre, correo y contraseña son obligatorios' });
+    }
+    const correoLimpio = correo.trim().toLowerCase();
+    const existe = await pool.query('SELECT id FROM usuarios WHERE LOWER(correo) = $1', [correoLimpio]);
+    if (existe.rows.length) {
+      return res.status(409).json({ error: 'Ya existe un usuario registrado con ese correo' });
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const rolFinal = Number(rol_id) || 3;
+
+    const { rows } = await pool.query(
+      `
+      INSERT INTO usuarios (nombre, correo, password_hash, celular, rol_id, activo)
+      VALUES ($1, $2, $3, $4, $5, true)
+      RETURNING id, nombre, correo, celular, rol_id, activo, creado_en
+      `,
+      [nombre.trim(), correoLimpio, passwordHash, celular?.trim() || null, rolFinal]
+    );
+
+    res.status(201).json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 3. Generar invitación de un solo uso
 router.post('/invitaciones', async (req, res, next) => {
   try {
     const { correo } = req.body;
@@ -70,23 +111,41 @@ router.post('/invitaciones', async (req, res, next) => {
   }
 });
 
-// 3. Modificar datos de un usuario / estudiante
+// 4. Modificar datos de un usuario (CRUD - Update)
 router.put('/usuarios/:id', async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { nombre, celular, activo } = req.body;
+    const { nombre, correo, celular, rol_id, activo, password } = req.body;
+
+    let passwordHash = null;
+    if (password && password.trim().length > 0) {
+      passwordHash = await bcrypt.hash(password.trim(), 10);
+    }
+
     const { rows } = await pool.query(
       `
       UPDATE usuarios
       SET
         nombre = COALESCE($1, nombre),
-        celular = COALESCE($2, celular),
-        activo = COALESCE($3, activo)
-      WHERE id = $4
+        correo = COALESCE($2, correo),
+        celular = COALESCE($3, celular),
+        rol_id = COALESCE($4, rol_id),
+        activo = COALESCE($5, activo),
+        password_hash = COALESCE($6, password_hash)
+      WHERE id = $7
       RETURNING id, nombre, correo, celular, rol_id, activo, creado_en
       `,
-      [nombre ?? null, celular ?? null, activo ?? null, id]
+      [
+        nombre ? nombre.trim() : null,
+        correo ? correo.trim().toLowerCase() : null,
+        celular !== undefined ? celular.trim() : null,
+        rol_id ? Number(rol_id) : null,
+        typeof activo === 'boolean' ? activo : null,
+        passwordHash,
+        id,
+      ]
     );
+
     if (!rows.length) {
       return res.status(404).json({ error: 'Usuario no encontrado' });
     }
@@ -96,7 +155,7 @@ router.put('/usuarios/:id', async (req, res, next) => {
   }
 });
 
-// 4. Retirar o reactivar estudiante (activo: true o false)
+// 5. Retirar o reactivar usuario (activo: true o false)
 router.patch('/usuarios/:id/estado', async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -117,6 +176,23 @@ router.patch('/usuarios/:id/estado', async (req, res, next) => {
       return res.status(404).json({ error: 'Usuario no encontrado' });
     }
     res.json(rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 6. Eliminar usuario (CRUD - Delete)
+router.delete('/usuarios/:id', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (Number(id) === Number(req.usuario.id)) {
+      return res.status(400).json({ error: 'No puedes eliminar tu propia cuenta de administrador' });
+    }
+    const { rows } = await pool.query('DELETE FROM usuarios WHERE id = $1 RETURNING id', [id]);
+    if (!rows.length) {
+      return res.status(404).json({ error: 'Usuario no encontrado' });
+    }
+    res.json({ mensaje: 'Usuario eliminado correctamente', id: rows[0].id });
   } catch (err) {
     next(err);
   }

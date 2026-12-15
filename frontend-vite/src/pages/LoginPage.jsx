@@ -24,11 +24,17 @@ export default function LoginPage() {
 
       const usuario = data.usuario || { correo: email, rol: 'estudiante' };
       login(usuario, data.token || '');
-      navigate('/aula');
+
+      const rolNormalizado = (usuario.rol || '').toLowerCase();
+      if (rolNormalizado === 'admin' || rolNormalizado === 'administrador') {
+        navigate('/admin');
+      } else {
+        navigate('/aula');
+      }
     } catch (err) {
       const mensaje =
         err.response?.data?.mensaje ||
-        err.response?.data?.message ||
+        err.response?.data?.error ||
         err.message ||
         'No se pudo iniciar sesión';
       setError(mensaje);
@@ -38,45 +44,52 @@ export default function LoginPage() {
   };
 
   return (
-    <main style={{ maxWidth: 420, margin: '64px auto', padding: 24, fontFamily: 'system-ui, sans-serif' }}>
-      <h1 style={{ marginBottom: 8 }}>Guiónica</h1>
-      <p style={{ color: '#555', marginTop: 0 }}>Inicia sesión para acceder a tu mesa escritural.</p>
-
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span>Correo electrónico</span>
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="correo@ejemplo.com"
-            style={{ padding: 10, border: '1px solid #ccc', borderRadius: 6 }}
+    <div className="login-shell">
+      <main className="login-card">
+        <div className="login-header">
+          <img
+            src="https://guionica.com/wp-content/uploads/2026/12/LOGO-ACTORADOR-transp-1.png"
+            alt="Actorador Guiónica"
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
           />
-        </label>
+          <h1>Guiónica</h1>
+          <p>Inicia sesión para acceder a tu mesa escritural.</p>
+        </div>
 
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span>Contraseña</span>
-          <input
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-            style={{ padding: 10, border: '1px solid #ccc', borderRadius: 6 }}
-          />
-        </label>
+        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
+          <div className="form-group">
+            <label htmlFor="correo">Correo electrónico</label>
+            <input
+              id="correo"
+              className="input"
+              type="email"
+              required
+              placeholder="tu@correo.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
 
-        {error && <p style={{ color: '#b91c1c', margin: 0 }}>{error}</p>}
+          <div className="form-group">
+            <label htmlFor="password">Contraseña</label>
+            <input
+              id="password"
+              className="input"
+              type="password"
+              required
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
 
-        <button
-          type="submit"
-          disabled={loading}
-          style={{ padding: 12, background: '#111', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer' }}
-        >
-          {loading ? 'Ingresando...' : 'Entrar'}
-        </button>
-      </form>
-    </main>
+          {error && <div className="alert alert-error" style={{ marginBottom: 0 }}>{error}</div>}
+
+          <button type="submit" className="btn btn-primary" disabled={loading} style={{ width: '100%', padding: '12px' }}>
+            {loading ? 'Ingresando...' : 'Entrar a Guiónica'}
+          </button>
+        </form>
+      </main>
+    </div>
   );
 }
