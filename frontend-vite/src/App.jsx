@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import LoginPage from './pages/LoginPage';
 import AulaPage from './pages/AulaPage';
 import AdminPage from './pages/AdminPage';
+import ProfesorPage from './pages/ProfesorPage';
 
 function estaAutenticado(auth) {
   return Boolean(
@@ -29,17 +30,38 @@ function obtenerUsuario(auth) {
 
 function RutaProtegida({ children }) {
   const auth = useAuth();
-  return estaAutenticado(auth) ? children : <Navigate to="/login" replace />;
+  return estaAutenticado(auth) ? children : <Navigate replace to="/login" />;
 }
 
 function RutaAdmin({ children }) {
   const auth = useAuth();
-  if (!estaAutenticado(auth)) return <Navigate to="/login" replace />;
+  if (!estaAutenticado(auth)) return <Navigate replace to="/login" />;
 
   const usuario = obtenerUsuario(auth);
   const rol = (usuario?.rol || '').toLowerCase();
   if (rol !== 'admin' && rol !== 'administrador' && Number(usuario?.rol_id) !== 1) {
-    return <Navigate to="/aula" replace />;
+    return <Navigate replace to="/aula" />;
+  }
+  return children;
+}
+
+function RutaProfesor({ children }) {
+  const auth = useAuth();
+  if (!estaAutenticado(auth)) return <Navigate replace to="/login" />;
+
+  const usuario = obtenerUsuario(auth);
+  const rol = (usuario?.rol || '').toLowerCase();
+  const rolId = Number(usuario?.rol_id);
+  const permitido =
+    rolId === 1 ||
+    rolId === 2 ||
+    rol === 'admin' ||
+    rol === 'administrador' ||
+    rol === 'profesor' ||
+    rol === 'script_doctor';
+
+  if (!permitido) {
+    return <Navigate replace to="/aula" />;
   }
   return children;
 }
@@ -59,6 +81,14 @@ export default function App() {
             }
           />
           <Route
+            path="/profesor"
+            element={
+              <RutaProfesor>
+                <ProfesorPage />
+              </RutaProfesor>
+            }
+          />
+          <Route
             path="/admin"
             element={
               <RutaAdmin>
@@ -66,7 +96,7 @@ export default function App() {
               </RutaAdmin>
             }
           />
-          <Route path="*" element={<Navigate to="/login" replace />} />
+          <Route path="*" element={<Navigate replace to="/login" />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

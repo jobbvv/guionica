@@ -1,13 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import api from '../services/api';
-import { useAuth } from '../context/AuthContext';
+import BarraNavegacion from '../components/BarraNavegacion';
 
 export default function AdminPage() {
-  const auth = useAuth();
-  const usuarioActual = auth.usuario || auth.user;
-  const logout = auth.logout;
-
   const [tab, setTab] = useState('usuarios');
   const [usuarios, setUsuarios] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -134,28 +129,13 @@ export default function AdminPage() {
 
   return (
     <div>
-      <header className="topbar">
-        <div className="topbar-brand">
-          <div>
-            <h1 className="topbar-title">Guiónica · Panel de Administración</h1>
-            <p className="topbar-subtitle">
-              Conectado como <strong>{usuarioActual?.nombre || 'Administrador'}</strong>
-            </p>
-          </div>
-          <span className="role-pill">{usuarioActual?.rol || 'admin'}</span>
-        </div>
-
-        <div className="topbar-actions">
-          <Link to="/aula" className="btn btn-outline-light btn-sm">
-            Ir al Aula
-          </Link>
-          <button onClick={logout} className="btn btn-primary btn-sm">
-            Cerrar sesión
-          </button>
-        </div>
-      </header>
+      <BarraNavegacion />
 
       <main className="page-container">
+        <h1 style={{ color: '#0A1630', marginBottom: 16, fontSize: '1.5rem' }}>
+          Panel de Administración
+        </h1>
+
         {error && <div className="alert alert-error">{error}</div>}
         {success && <div className="alert alert-success">{success}</div>}
 

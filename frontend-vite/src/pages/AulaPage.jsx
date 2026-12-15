@@ -1,7 +1,6 @@
 import { useEffect, useReducer, useState } from 'react';
-import { Link } from 'react-router-dom';
 import api from '../services/api';
-import { useAuth } from '../context/AuthContext';
+import BarraNavegacion from '../components/BarraNavegacion';
 
 const initialState = {
   items: [],
@@ -36,10 +35,6 @@ function aulaReducer(state, action) {
 }
 
 export default function AulaPage() {
-  const auth = useAuth();
-  const currentUser = auth.usuario || auth.user;
-  const logout = auth.logout;
-
   const [state, dispatch] = useReducer(aulaReducer, initialState);
   const [driveUrl, setDriveUrl] = useState('');
   const [etapaFiltro, setEtapaFiltro] = useState('todas');
@@ -86,8 +81,6 @@ export default function AulaPage() {
     }
   };
 
-  const esAdmin = ['admin', 'administrador'].includes((currentUser?.rol || '').toLowerCase());
-
   const documentosFiltrados =
     etapaFiltro === 'todas'
       ? state.items
@@ -95,28 +88,7 @@ export default function AulaPage() {
 
   return (
     <div>
-      <header className="topbar">
-        <div className="topbar-brand">
-          <div>
-            <h1 className="topbar-title">Aula Guiónica</h1>
-            <p className="topbar-subtitle">
-              Mesa escritural de <strong>{currentUser?.nombre || currentUser?.correo || 'Invitado'}</strong>
-            </p>
-          </div>
-          <span className="role-pill">{currentUser?.rol || 'estudiante'}</span>
-        </div>
-
-        <div className="topbar-actions">
-          {esAdmin && (
-            <Link to="/admin" className="btn btn-outline-light btn-sm">
-              Panel Admin
-            </Link>
-          )}
-          <button onClick={logout} className="btn btn-primary btn-sm">
-            Cerrar sesión
-          </button>
-        </div>
-      </header>
+      <BarraNavegacion />
 
       <main className="page-container">
         <section className="card">
