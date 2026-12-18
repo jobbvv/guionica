@@ -4,6 +4,7 @@ import LoginPage from './pages/LoginPage';
 import AulaPage from './pages/AulaPage';
 import AdminPage from './pages/AdminPage';
 import ProfesorPage from './pages/ProfesorPage';
+import LeccionPage from './pages/LeccionPage';
 
 function estaAutenticado(auth) {
   return Boolean(
@@ -77,6 +78,14 @@ export default function App() {
             element={
               <RutaProtegida>
                 <AulaPage />
+              </RutaProtegida>
+            }
+          />
+          <Route
+            path="/aula/leccion/:numero"
+            element={
+              <RutaProtegida>
+                <LeccionPage />
               </RutaProtegida>
             }
           />

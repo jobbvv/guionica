@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import BarraNavegacion from '../components/BarraNavegacion';
 
@@ -8,6 +9,14 @@ const initialState = {
   saving: false,
   error: '',
   success: '',
+};
+
+const ETIQUETAS_ESTADO = {
+  pendiente: { label: 'Pendiente', bg: '#e5e7eb', color: '#374151' },
+  en_revision_ia: { label: 'En revisión IA', bg: '#dbeafe', color: '#1d4ed8' },
+  en_revision_mentor: { label: 'En revisión Script Doctor', bg: '#fef3c7', color: '#92400e' },
+  requiere_reescritura: { label: 'Requiere reescritura', bg: '#fee2e2', color: '#b91c1c' },
+  aprobado: { label: 'Aprobado', bg: '#dcfce7', color: '#166534' },
 };
 
 function aulaReducer(state, action) {
@@ -35,6 +44,7 @@ function aulaReducer(state, action) {
 }
 
 export default function AulaPage() {
+  const navigate = useNavigate();
   const [state, dispatch] = useReducer(aulaReducer, initialState);
   const [driveUrl, setDriveUrl] = useState('');
   const [etapaFiltro, setEtapaFiltro] = useState('todas');
@@ -135,35 +145,75 @@ export default function AulaPage() {
             <p>Cargando documentos...</p>
           ) : (
             <div className="docs-grid">
-              {documentosFiltrados.map((doc, idx) => (
-                <article key={doc.id || idx} className="doc-card">
-                  <div>
-                    {doc.etapa_titulo && (
-                      <span className="doc-etapa">
-                        Etapa {doc.etapa_numero}: {doc.etapa_titulo}
-                      </span>
-                    )}
-                    <h3 className="doc-title">
-                      {doc.numero ? `${doc.numero}. ` : ''}
-                      {doc.titulo || `Documento #${idx + 1}`}
-                    </h3>
-                    {doc.reto && <p className="doc-reto">{doc.reto}</p>}
-                  </div>
+              {documentosFiltrados.map((doc, idx) => {
+                const numero = doc.documento_numero ?? doc.numero ?? idx + 1;
+                const titulo = doc.documento_titulo ?? doc.titulo ?? `Documento #${numero}`;
+                const estadoInfo = ETIQUETAS_ESTADO[doc.estado_flujo] || ETIQUETAS_ESTADO.pendiente;
 
-                  {doc.enlace_drive && (
+                return (
+                  <article
+                    key={doc.documento_id || doc.id || idx}
+                    className="doc-card"
+                    style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}
+                    onClick={() => navigate(`/aula/leccion/${numero}`)}
+                  >
                     <div>
-                      <a
-                        href={doc.enlace_drive}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn btn-navy btn-sm"
-                      >
-                        Abrir en Google Drive
-                      </a>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                        {doc.etapa_titulo ? (
+                          <span className="doc-etapa">
+                            Etapa {doc.etapa_numero}: {doc.etapa_titulo}
+                          </span>
+                        ) : (
+                          <span />
+                        )}
+                        <span
+                          style={{
+                            fontSize: '0.75rem',
+                            fontWeight: 600,
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                            background: estadoInfo.bg,
+                            color: estadoInfo.color,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {estadoInfo.label} · v{doc.version || 1}
+                        </span>
+                      </div>
+
+                      <h3 className="doc-title">
+                        {numero}. {titulo}
+                      </h3>
+                      {doc.reto && <p className="doc-reto">{doc.reto}</p>}
                     </div>
-                  )}
-                </article>
-              ))}
+
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(`/aula/leccion/${numero}`);
+                        }}
+                      >
+                        Abrir estación →
+                      </button>
+
+                      {doc.enlace_drive && (
+                        <a
+                          href={doc.enlace_drive}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="btn btn-navy btn-sm"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          Abrir en Drive
+                        </a>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
